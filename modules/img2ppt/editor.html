@@ -47,9 +47,10 @@
       <div>支持 JPG / PNG / WEBP，可多选；图片会追加到当前项目</div>
     </div>
     <input type="file" id="fileInput" multiple accept="image/*" style="display:none">
-    <div class="grid" id="grid"></div>
+    <div class="page-groups" id="grid"></div>
     <div class="empty" id="emptyTip">还没有图片，先添加几张吧</div>
     <div class="hint" id="countTip"></div>
+    <div class="hint">拖动缩略图可调整顺序；分组按下方“每页图片数”自动计算，拖到同一页即可放在同一张 PPT。</div>
   </div>
 
   <!-- 版式设置 -->
@@ -91,8 +92,19 @@
       <div class="field"><label>背景色</label>
         <input type="text" id="bg" value="F7F8F3" placeholder="6位十六进制">
       </div>
-      <div class="field"><label>标题页文字（可选）</label>
-        <input type="text" id="title" placeholder="留空则不加标题页">
+      <div class="field"><label>首页主标题（留空用项目名）</label>
+        <input type="text" id="title" placeholder="如：西西里度假人像">
+      </div>
+      <div class="field plan-field"><label>拍摄计划（显示在首页，留空的项自动隐藏）</label>
+        <div class="plan-grid">
+          <input type="text" id="planDate" placeholder="拍摄日期，如 2026.11.22">
+          <input type="text" id="planLocation" placeholder="拍摄地点，如 北京·东交民巷">
+          <input type="text" id="planModel" placeholder="出镜，如 @小满">
+          <input type="text" id="planStyle" placeholder="风格，如 日系胶片">
+          <input type="text" id="planGear" placeholder="器材，如 R7 + 18-50">
+          <input type="text" id="planNote" placeholder="备注 / 一句话主题">
+        </div>
+        <div class="hint" style="margin-top:6px">这些字段会排版进首页；全部留空则首页只显示标题。</div>
       </div>
       <div class="field"><label>参数模板（图片转 PPT 模板）</label>
         <div style="display:flex;gap:8px;align-items:stretch">
@@ -240,7 +252,12 @@
       fit:$('fit').value, bg:$('bg').value, title:$('title').value,
       pageNum:$('pageNum').checked,
       tplId:$('tplSelect').value,
-      theme:$('theme')?$('theme').value:'custom'
+      theme:$('theme')?$('theme').value:'custom',
+      plan:{
+        date:$('planDate').value.trim(), location:$('planLocation').value.trim(),
+        model:$('planModel').value.trim(), style:$('planStyle').value.trim(),
+        gear:$('planGear').value.trim(), note:$('planNote').value.trim()
+      }
     };
   }
   function applySettings(s){
@@ -258,6 +275,10 @@
     if(s.bg && (!s.theme || s.theme==='custom')) $('bg').value=s.bg;
     $('title').value=s.title||'';
     $('pageNum').checked=!!s.pageNum;
+    var plan=s.plan||{};
+    $('planDate').value=plan.date||''; $('planLocation').value=plan.location||'';
+    $('planModel').value=plan.model||''; $('planStyle').value=plan.style||'';
+    $('planGear').value=plan.gear||''; $('planNote').value=plan.note||'';
     pendingTplId=s.tplId||'';
     if($('tplSelect')) $('tplSelect').value=pendingTplId;
   }
@@ -501,26 +522,132 @@
     });
   });
 
-  // ---- 渲染缩略图 ----
+  // ---- 图片拖拽分组 ----
+  var dragIndex=-1;
+
+  function getPerPage(){
+    return parseInt($('perPage').value,10)||1;
+  }
+  function clearDropMarks(){
+    var nodes=document.querySelectorAll('.thumb-cell.drop-before,.thumb-cell.drop-after,.slot-placeholder.drop-over');
+    for(var i=0;i<nodes.length;i++){
+      nodes[i].classList.remove('drop-before','drop-after','drop-over');
+    }
+  }
+  function clearDragging(){
+    var nodes=document.querySelectorAll('.thumb-cell.dragging');
+    for(var i=0;i<nodes.length;i++) nodes[i].classList.remove('dragging');
+  }
+  function dragSource(e){
+    if(dragIndex>=0) return dragIndex;
+    try{
+      var v=parseInt(e.dataTransfer && e.dataTransfer.getData('text/plain'),10);
+      return isNaN(v)?-1:v;
+    }catch(err){ return -1; }
+  }
+  function afterHalf(e,el){
+    var r=el.getBoundingClientRect();
+    return e.clientX > r.left + r.width/2;
+  }
+  function moveImageTo(from,insertAt){
+    if(from<0 || from>=images.length) return;
+    if(insertAt<0) insertAt=0;
+    if(insertAt>images.length) insertAt=images.length;
+    if(insertAt===from || insertAt===from+1) return;
+    var item=images.splice(from,1)[0];
+    if(insertAt>from) insertAt--;
+    images.splice(insertAt,0,item);
+    dragIndex=-1;
+    render(); scheduleSave();
+  }
+  function makeThumbCell(im,idx){
+    var cell=document.createElement('div'); cell.className='thumb-cell'; cell.draggable=true;
+    var d=document.createElement('div'); d.className='thumb';
+    var img=document.createElement('img'); img.src=im.dataUrl; img.draggable=false;
+    var handle=document.createElement('div'); handle.className='drag-handle'; handle.textContent='⋮⋮'; handle.title='拖动调整顺序';
+    var del=document.createElement('div'); del.className='del'; del.textContent='×';
+    del.onclick=function(e){ e.stopPropagation(); images.splice(idx,1); render(); scheduleSave(); };
+    var n=document.createElement('div'); n.className='idx'; n.textContent=(idx+1);
+    d.appendChild(img); d.appendChild(handle); d.appendChild(del); d.appendChild(n);
+    cell.appendChild(d);
+
+    cell.addEventListener('dragstart',function(e){
+      dragIndex=idx;
+      try{ e.dataTransfer.setData('text/plain',String(idx)); }catch(err){}
+      e.dataTransfer.effectAllowed='move';
+      setTimeout(function(){ cell.classList.add('dragging'); },0);
+    });
+    cell.addEventListener('dragend',function(){
+      clearDropMarks(); clearDragging(); dragIndex=-1;
+    });
+    cell.addEventListener('dragover',function(e){
+      e.preventDefault(); e.stopPropagation(); clearDropMarks();
+      cell.classList.add(afterHalf(e,cell)?'drop-after':'drop-before');
+    });
+    cell.addEventListener('drop',function(e){
+      e.preventDefault(); e.stopPropagation();
+      var from=dragSource(e), at=idx+(afterHalf(e,cell)?1:0);
+      clearDropMarks(); clearDragging(); dragIndex=-1;
+      moveImageTo(from,at);
+    });
+    return cell;
+  }
+  function makeSlotPlaceholder(idx){
+    var ph=document.createElement('div'); ph.className='slot-placeholder'; ph.dataset.index=idx;
+    ph.innerHTML='<span>空位</span>';
+    ph.addEventListener('dragover',function(e){
+      e.preventDefault(); e.stopPropagation(); clearDropMarks(); ph.classList.add('drop-over');
+    });
+    ph.addEventListener('drop',function(e){
+      e.preventDefault(); e.stopPropagation();
+      var from=dragSource(e);
+      clearDropMarks(); clearDragging(); dragIndex=-1;
+      moveImageTo(from,idx);
+    });
+    return ph;
+  }
+  function pageAppendIndex(p,per){
+    var start=p*per, end=Math.min((p+1)*per,images.length);
+    if(end-start<per) return images.length;
+    return Math.max(start,end-1);
+  }
+
+  // ---- 渲染缩略图（按页分组） ----
   function render(){
     var grid=$('grid'); grid.innerHTML='';
-    images.forEach(function(im,idx){
-      var cell=document.createElement('div'); cell.className='thumb-cell';
-      var d=document.createElement('div'); d.className='thumb';
-      var img=document.createElement('img'); img.src=im.dataUrl;
-      var del=document.createElement('div'); del.className='del'; del.textContent='×';
-      del.onclick=function(){ images.splice(idx,1); render(); scheduleSave(); };
-      var n=document.createElement('div'); n.className='idx'; n.textContent=(idx+1);
-      d.appendChild(img); d.appendChild(del); d.appendChild(n);
-      cell.appendChild(d); grid.appendChild(cell);
-    });
-    $('emptyTip').style.display=images.length?'none':'block';
-    var per=parseInt($('perPage').value,10)||1;
+    var per=getPerPage();
     var pages=images.length?Math.ceil(images.length/per):0;
-    $('countTip').textContent=images.length?(images.length+' 张图片 → 约 '+pages+' 页'):'';
+    for(var p=0;p<pages;p++){
+      var group=document.createElement('section'); group.className='page-group';
+      var head=document.createElement('div'); head.className='page-group-head';
+      var pill=document.createElement('span'); pill.className='page-pill'; pill.textContent='第 '+(p+1)+' 页';
+      var meta=document.createElement('span'); meta.className='page-meta';
+      var from=p*per+1, to=Math.min((p+1)*per,images.length);
+      meta.textContent=from+'-'+to+' · 拖到同页即可放在同一张 PPT';
+      head.appendChild(pill); head.appendChild(meta);
+      var row=document.createElement('div'); row.className='grid page-grid';
+      for(var off=0;off<per;off++){
+        var idx=p*per+off;
+        row.appendChild(idx<images.length ? makeThumbCell(images[idx],idx) : makeSlotPlaceholder(idx));
+      }
+      (function(group,p){
+        group.addEventListener('dragover',function(e){ e.preventDefault(); });
+        group.addEventListener('drop',function(e){
+          e.preventDefault();
+          var from=dragSource(e);
+          if(from<0) return;
+          clearDropMarks(); clearDragging(); dragIndex=-1;
+          moveImageTo(from,pageAppendIndex(p,per));
+        });
+      })(group,p);
+      group.appendChild(head); group.appendChild(row); grid.appendChild(group);
+    }
+    $('emptyTip').style.display=images.length?'none':'block';
+    $('countTip').textContent=images.length?(images.length+' 张图片 → '+pages+' 页（每页 '+per+' 张）。拖动缩略图可调整顺序，拖到不同页即可重新分组。'):'';
   }
   ['cols','perPage'].forEach(function(id){ $(id).addEventListener('change',render); });
-  ['ratio','perPage','cols','fit','bg','title','pageNum'].forEach(function(id){
+  ['ratio','perPage','cols','fit','bg','title','pageNum',
+   'planDate','planLocation','planModel','planStyle','planGear','planNote'].forEach(function(id){
     $(id).addEventListener('change',scheduleSave);
     $(id).addEventListener('input',scheduleSave);
   });
@@ -582,10 +709,11 @@
       var pptx=new PptxGenJS();
       pptx.defineLayout({name:'CUSTOM',width:slideW,height:slideH});
       pptx.layout='CUSTOM';
-      pptx.author='PhotoKit'; pptx.subject='图片整理'; pptx.title=title||'图片集';
-      var total=Math.ceil(images.length/per), offset=title?1:0;
+      var coverTitle=title||($('projName').value.trim()||'摄影作品集');
+      pptx.author='PhotoKit'; pptx.subject='拍摄作品集'; pptx.title=coverTitle;
+      var total=Math.ceil(images.length/per), offset=1; // 首页始终存在
 
-      // 主题装饰：顶部/底部色条、角饰（仅季节主题启用）
+      // 主题装饰：顶部/底部色条（仅季节主题启用）
       function addFrame(slide){
         if(!theme.deco) return;
         slide.addShape(pptx.ShapeType.rect,{x:0,y:0,w:slideW,h:0.16,
@@ -594,26 +722,44 @@
           fill:{color:theme.accent},line:{color:theme.accent}});
       }
 
-      if(title){
-        var s=pptx.addSlide(); s.background={color:bgRaw};
-        if(theme.deco){
-          // 季节大字水印 + 英文标签 + 主标题
-          s.addShape(pptx.ShapeType.rect,{x:margin,y:slideH*0.30,w:slideW-2*margin,h:0.045,
-            fill:{color:theme.accent},line:{color:theme.accent}});
-          s.addShape(pptx.ShapeType.rect,{x:margin,y:slideH*0.66,w:slideW-2*margin,h:0.045,
-            fill:{color:theme.accent},line:{color:theme.accent}});
-          if(theme.mark) s.addText(theme.mark,{x:0,y:slideH*0.09,w:slideW,h:slideH*0.24,
-            fontSize:108,bold:true,color:theme.soft,align:'center',valign:'mid'});
-          if(theme.en) s.addText(theme.en,{x:margin,y:slideH*0.72,w:slideW-2*margin,h:0.5,
-            fontSize:15,bold:true,color:theme.accent,align:'center',valign:'mid',charSpacing:6});
-          s.addText(title,{x:margin,y:slideH*0.36,w:slideW-2*margin,h:slideH*0.26,
-            fontSize:40,bold:true,color:theme.ink,align:'center',valign:'mid'});
-        }else{
-          s.addText(title,{x:margin,y:slideH/2-1,w:slideW-2*margin,h:2,
-            fontSize:40,bold:true,color:theme.ink,align:'center',valign:'mid'});
-        }
-        addFrame(s);
+      // ===== 首页：标题 + 拍摄计划 =====
+      var cover=pptx.addSlide(); cover.background={color:bgRaw};
+      var planPairs=[
+        ['拍摄日期',$('planDate').value.trim()],
+        ['拍摄地点',$('planLocation').value.trim()],
+        ['出镜',$('planModel').value.trim()],
+        ['风格',$('planStyle').value.trim()],
+        ['器材',$('planGear').value.trim()],
+        ['备注',$('planNote').value.trim()]
+      ].filter(function(x){ return !!x[1]; });
+
+      var titleY=theme.deco?slideH*0.30:slideH*0.24;
+      if(theme.deco && theme.mark){
+        cover.addText(theme.mark,{x:0,y:slideH*0.10,w:slideW,h:slideH*0.22,
+          fontSize:104,bold:true,color:theme.soft,align:'center',valign:'mid'});
+        cover.addShape(pptx.ShapeType.rect,{x:slideW/2-1.2,y:titleY-0.32,w:2.4,h:0.05,
+          fill:{color:theme.accent},line:{color:theme.accent}});
       }
+      cover.addText(coverTitle,{x:margin,y:titleY,w:slideW-2*margin,h:1.5,
+        fontSize:theme.deco?38:36,bold:true,color:theme.ink,align:'center',valign:'mid'});
+      if(theme.deco && theme.en){
+        cover.addText(theme.en,{x:margin,y:titleY+1.5,w:slideW-2*margin,h:0.45,
+          fontSize:15,bold:true,color:theme.accent,align:'center',valign:'mid',charSpacing:6});
+      }
+      if(planPairs.length){
+        var rowH=0.44, cardH=planPairs.length*rowH+0.5;
+        var cardW=slideW-2*margin-1.0, cardX=(slideW-cardW)/2;
+        var cardY=theme.deco?Math.min(slideH*0.56,titleY+2.3):titleY+2.1;
+        cover.addShape(pptx.ShapeType.rect,{x:cardX,y:cardY,w:cardW,h:cardH,
+          fill:{color:theme.noteFill},line:{color:theme.noteBorder,pt:1}});
+        var labelLines=planPairs.map(function(x){return x[0];}).join('\n');
+        var valueLines=planPairs.map(function(x){return x[1];}).join('\n');
+        cover.addText(labelLines,{x:cardX+0.35,y:cardY+0.24,w:1.5,h:cardH-0.48,
+          fontSize:13,bold:true,color:theme.accent,valign:'top',lineSpacingMultiple:1.55});
+        cover.addText(valueLines,{x:cardX+2.0,y:cardY+0.24,w:cardW-2.35,h:cardH-0.48,
+          fontSize:13,color:theme.ink,valign:'top',lineSpacingMultiple:1.55});
+      }
+      addFrame(cover);
       for(var p=0;p<total;p++){
         var slide=pptx.addSlide(); slide.background={color:bgRaw};
         addFrame(slide);

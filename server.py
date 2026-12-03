@@ -37,6 +37,14 @@ LIB = ROOT / "项目库"
 EXPORT_DIR = ROOT / "导出"
 TEMPLATES_FILE = ROOT / "参数模板.json"
 FETCH_RULES_FILE = ROOT / "抓取规则.json"
+THEME_NAMES_FILE = ROOT / "主题名称.json"
+THEME_DEFAULT_NAMES = {
+    "custom": "原版",
+    "spring": "春·樱绿",
+    "summer": "夏·海蓝",
+    "autumn": "秋·枫红",
+    "winter": "冬·雪蓝",
+}
 SESSION = "webfetch"
 PORT = 8765
 
@@ -153,6 +161,41 @@ def read_templates():
 def write_templates(data):
     TEMPLATES_FILE.write_text(
         json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _clean_theme_name(value, fallback):
+    text = str(value or "").strip()
+    return text[:40] if text else fallback
+
+
+def read_theme_names():
+    """读取全局四季主题名称；缺失或损坏时回退到默认名称。"""
+    names = dict(THEME_DEFAULT_NAMES)
+    if THEME_NAMES_FILE.exists():
+        try:
+            data = json.loads(THEME_NAMES_FILE.read_text(encoding="utf-8"))
+            raw = data.get("names") if isinstance(data, dict) else None
+            if isinstance(raw, dict):
+                for key, fallback in THEME_DEFAULT_NAMES.items():
+                    names[key] = _clean_theme_name(raw.get(key), fallback)
+        except Exception:
+            pass
+    return {"version": 1, "names": names}
+
+
+def write_theme_names(data):
+    """保存主题名称，只接受已知主题键，避免写入无效配置。"""
+    raw = data.get("names") if isinstance(data, dict) else None
+    if not isinstance(raw, dict):
+        raise ValueError("主题名称格式不正确")
+    names = {
+        key: _clean_theme_name(raw.get(key), fallback)
+        for key, fallback in THEME_DEFAULT_NAMES.items()
+    }
+    THEME_NAMES_FILE.write_text(
+        json.dumps({"version": 1, "names": names}, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+    return {"version": 1, "names": names}
 
 
 def read_fetch_rules():
@@ -647,6 +690,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/fetch-rules":
             self._json({"ok": True, "data": read_fetch_rules()})
             return
+        if path == "/api/theme-names":
+            self._json({"ok": True, "data": read_theme_names()})
+            return
         if path == "/api/projects":
             self._json({"ok": True, "projects": api_list()})
             return
@@ -710,6 +756,10 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ValueError("规则数据格式不正确")
                 write_fetch_rules(data)
                 self._json({"ok": True})
+                return
+            if path == "/api/theme-names/save":
+                result = write_theme_names(body.get("data"))
+                self._json({"ok": True, "data": result})
                 return
             if path == "/api/fetch":
                 url = body.get("url", "").strip()

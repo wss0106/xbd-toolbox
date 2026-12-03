@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>编辑项目 · 图片转 PPT</title>
+<title>编辑项目 · 摄影策划案PPT制作</title>
 <link rel="stylesheet" href="../../assets/site.css">
 <script src="vendor/pptxgen.bundle.js"></script>
 <script src="storage.js"></script>
@@ -13,12 +13,12 @@
   <div class="brand"><span class="logo">P</span>PhotoKit</div>
   <div class="nav">
     <a href="../../index.html">首页</a>
-    <a href="index.html">图片转 PPT</a>
+    <a href="index.html">摄影策划案PPT制作</a>
   </div>
 </div></div>
 
 <div class="wrap">
-  <div class="crumb"><a href="index.html">图片转 PPT</a> / 编辑项目</div>
+  <div class="crumb"><a href="index.html">摄影策划案PPT制作</a> / 编辑项目</div>
 
   <div class="page-head">
     <div>
@@ -57,7 +57,11 @@
   <div class="card">
     <h2><span class="num">3</span>版式设置</h2>
     <div class="settings">
-      <div class="field theme-field"><label>四季主题（一键套用整套配色）</label>
+      <div class="field theme-field">
+        <div class="theme-title-row">
+          <label>四季主题（一键套用整套配色）</label>
+          <button class="btn btn-ghost theme-rename-btn" id="themeRenameBtn" type="button">✎ 改名</button>
+        </div>
         <input type="hidden" id="theme" value="custom">
         <div class="theme-swatches" id="themeSwatches"></div>
         <div class="theme-note" id="themeNote">默认「原版」沿用旧样式；点选季节后自动换背景、标题、标注框与装饰，仍可手动改背景色微调。</div>
@@ -106,7 +110,41 @@
         </div>
         <div class="hint" style="margin-top:6px">这些字段会排版进首页；全部留空则首页只显示标题。</div>
       </div>
-      <div class="field"><label>参数模板（图片转 PPT 模板）</label>
+      <div class="field checklist-field">
+        <div class="checklist-head">
+          <label>出行物品（PPT 第 2 页）</label>
+          <div class="checklist-actions">
+            <label class="checklist-enable"><input type="checkbox" id="checklistEnabled"> 生成此页</label>
+            <button class="btn btn-ghost" id="checklistReset" type="button">恢复示例</button>
+          </div>
+        </div>
+        <details class="checklist-details">
+          <summary>展开编辑清单内容</summary>
+          <div class="checklist-row">
+            <label>标题<input type="text" id="checklistTitle" maxlength="40"></label>
+            <label>副标题<input type="text" id="checklistSubtitle" maxlength="80"></label>
+          </div>
+          <div class="checklist-cols">
+            <label class="checklist-block">拍摄用品（每行一条）<textarea id="checklistShooting" rows="6"></textarea></label>
+            <label class="checklist-block">出行物品（每行一条）<textarea id="checklistSurvival" rows="6"></textarea></label>
+          </div>
+          <label class="checklist-block checklist-styling">模特穿搭、道具（每行一条）<textarea id="checklistStyling" rows="4"></textarea></label>
+          <div class="palette-editor">
+            <div class="palette-head">
+              <label>本期主题颜色搭配</label>
+              <div class="palette-tools">
+                <select id="palettePreset"></select>
+                <button class="btn btn-ghost" id="paletteApply" type="button">应用预设</button>
+              </div>
+            </div>
+            <div class="palette-list" id="paletteList"></div>
+            <button class="btn btn-ghost" id="paletteAdd" type="button" style="margin-top:8px;padding:7px 12px;font-size:12px">＋ 添加颜色</button>
+            <div class="hint">用取色器选择颜色，可自定义名称和说明；最多 5 个，会作为第二页最下方的配色卡。</div>
+          </div>
+          <div class="hint" style="margin-top:8px">清单会排在首页之后、图片页之前；取消上方勾选即可不生成。</div>
+        </details>
+      </div>
+      <div class="field"><label>参数模板（摄影策划案PPT制作 模板）</label>
         <div style="display:flex;gap:8px;align-items:stretch">
           <select id="tplSelect" style="flex:1"><option value="">加载中…</option></select>
           <button class="btn btn-ghost" id="tplManageBtn" style="white-space:nowrap;padding:9px 12px;font-size:13px">⚙ 维护</button>
@@ -181,6 +219,19 @@
   </div>
 </div>
 
+<div class="modal-mask" id="themeNameMask">
+  <div class="modal" style="max-width:480px;max-height:86vh;overflow:auto">
+    <h3>修改主题名称</h3>
+    <p>只改显示名称，不影响配色和 PPT 效果；保存后所有项目共用。</p>
+    <div class="theme-name-list" id="themeNameList"></div>
+    <div class="modal-btns" style="margin-top:18px">
+      <button class="btn btn-ghost" id="themeNameReset" style="margin-right:auto">恢复默认</button>
+      <button class="btn btn-ghost" id="themeNameCancel">取消</button>
+      <button class="btn btn-primary" id="themeNameSave">保存名称</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
   "use strict";
@@ -214,9 +265,19 @@
       pageNum:'8497A8', deco:true }
   };
   var THEME_KEYS = ['custom','spring','summer','autumn','winter'];
+  var THEME_DEFAULT_NAMES = {};
+  THEME_KEYS.forEach(function(k){ THEME_DEFAULT_NAMES[k]=THEMES[k].name; });
 
   function getTheme(){ return THEMES[$('theme') && $('theme').value] || THEMES.custom; }
   function hex6(c){ return /^[0-9A-Fa-f]{6}$/.test(c||'') ? c : 'FFFFFF'; }
+  function applyThemeNames(names){
+    THEME_KEYS.forEach(function(k){
+      var raw=names && names[k];
+      var name=typeof raw==='string'?raw.trim():'';
+      THEMES[k].name=name || THEME_DEFAULT_NAMES[k];
+    });
+    renderThemeSwatches();
+  }
   function renderThemeSwatches(){
     var box=$('themeSwatches'); if(!box) return;
     box.innerHTML='';
@@ -225,18 +286,201 @@
       var d=document.createElement('div');
       d.className='swatch'+(k===getTheme().id?' active':'');
       d.title=t.name;
-      d.innerHTML='<div class="chip" style="background:#'+t.bg+';border-bottom:3px solid #'+t.accent+'"></div>'
-        +'<div class="nm">'+t.name+'</div>';
+      var chip=document.createElement('div'); chip.className='chip';
+      chip.style.background='#'+t.bg;
+      chip.style.borderBottom='3px solid #'+t.accent;
+      var nm=document.createElement('div'); nm.className='nm'; nm.textContent=t.name;
+      d.appendChild(chip); d.appendChild(nm);
       d.onclick=function(){ applyTheme(k); scheduleSave(); };
       box.appendChild(d);
     });
     $('themeNote').textContent=getTheme().desc+' 选主题会覆盖背景色（仍可手动改）。';
+  }
+  function renderThemeNameEditor(){
+    var box=$('themeNameList'); if(!box) return;
+    box.innerHTML='';
+    THEME_KEYS.forEach(function(k){
+      var row=document.createElement('div'); row.className='theme-name-row';
+      var label=document.createElement('label'); label.textContent=THEME_DEFAULT_NAMES[k];
+      label.setAttribute('for','themeName_'+k);
+      var input=document.createElement('input'); input.type='text'; input.id='themeName_'+k;
+      input.maxLength=40; input.dataset.theme=k; input.value=THEMES[k].name;
+      row.appendChild(label); row.appendChild(input); box.appendChild(row);
+    });
   }
   function applyTheme(k){
     if(!THEMES[k]) k='custom';
     $('theme').value=k;
     $('bg').value=THEMES[k].bg;
     renderThemeSwatches();
+  }
+
+  // ---- 出行物品模板 ----
+  function defaultChecklist(){
+    return {
+      enabled:true,
+      title:'出行物品',
+      subtitle:'拍摄用品 · 出行物品 · 穿搭与道具',
+      survival:[
+        '水',
+        '充电宝、纸巾',
+        '坐垫（放物品或坐地上）',
+      ],
+      shooting:[
+        '相机：佳能R7',
+        '镜头：适马18-50mm f/2.8',
+        '闪光灯：神牛V',
+        '备用电池、存储卡、反光板'
+      ],
+      styling:[
+        '穿搭： ',
+        '道具：书、剑、伞、帽子'
+      ],
+      palette:[
+        {name:'银杏金',color:'C99A2E',note:'树冠主色'},
+        {name:'晴空蓝',color:'7FAECF',note:'仰拍冷暖对比'},
+        {name:'燕麦白',color:'E9E1CF',note:'近脸最衬肤色'},
+        {name:'栗棕',color:'7B4530',note:'围巾或包点缀'},
+        {name:'树影绿',color:'2F4B32',note:'衬浅衣与发丝'}
+      ]
+    };
+  }
+  function listOf(v){
+    return Object.prototype.toString.call(v)==='[object Array]'?v:[];
+  }
+  function checklistLines(text){
+    return String(text||'').split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);
+  }
+  var PALETTE_PRESETS = {
+    '银杏秋景': [
+      {name:'银杏金',color:'C99A2E',note:'树冠主色'},
+      {name:'晴空蓝',color:'7FAECF',note:'仰拍冷暖对比'},
+      {name:'燕麦白',color:'E9E1CF',note:'近脸最衬肤色'},
+      {name:'栗棕',color:'7B4530',note:'围巾或包点缀'},
+      {name:'树影绿',color:'2F4B32',note:'衬浅衣与发丝'}
+    ],
+    '日系低饱和': [
+      {name:'燕麦白',color:'ECE5D8',note:'柔和底色'},
+      {name:'雾霾蓝',color:'A7BFCC',note:'清冷对比'},
+      {name:'鼠尾草绿',color:'A8B5A0',note:'自然低饱和'},
+      {name:'奶茶棕',color:'B79C86',note:'温柔过渡'},
+      {name:'炭灰',color:'4E5356',note:'压住画面'}
+    ],
+    '森系人像': [
+      {name:'森林绿',color:'2F4B32',note:'背景呼应'},
+      {name:'苔藓绿',color:'6F7F5A',note:'层次过渡'},
+      {name:'奶油白',color:'F1EBDD',note:'提亮人物'},
+      {name:'木棕',color:'8A6547',note:'复古质感'},
+      {name:'雾灰',color:'9AA3A0',note:'低饱和中和'}
+    ],
+    '海边度假': [
+      {name:'奶油白',color:'F4EBDD',note:'主服装色'},
+      {name:'沙色',color:'D8C3A5',note:'沙滩呼应'},
+      {name:'海水蓝',color:'4F8FA8',note:'主对比色'},
+      {name:'雾蓝',color:'A9C6D8',note:'轻盈过渡'},
+      {name:'珊瑚',color:'E08B75',note:'小面积点缀'}
+    ],
+    '城市通勤': [
+      {name:'黑',color:'1F1F1F',note:'利落主色'},
+      {name:'白',color:'F5F2EA',note:'提亮画面'},
+      {name:'灰',color:'8B8C8A',note:'中性过渡'},
+      {name:'驼',color:'D1B18A',note:'温柔质感'},
+      {name:'酒红',color:'7A2E35',note:'重点点缀'}
+    ],
+    '复古胶片': [
+      {name:'焦糖',color:'B07A45',note:'复古主调'},
+      {name:'墨绿',color:'2F4A3E',note:'深色压场'},
+      {name:'奶油',color:'F0E3CC',note:'暖白高光'},
+      {name:'暗红',color:'8C3F3F',note:'情绪点缀'},
+      {name:'深蓝',color:'2D4059',note:'冷色对比'}
+    ]
+  };
+  function normalizeHex(v){
+    var c=String(v||'').replace('#','').toUpperCase();
+    return /^[0-9A-Fa-f]{6}$/.test(c)?c:'CCCCCC';
+  }
+  function updatePaletteTools(){
+    var rows=document.querySelectorAll('#paletteList .palette-row');
+    $('paletteAdd').disabled=rows.length>=5;
+  }
+  function addPaletteRow(p){
+    var list=$('paletteList'); if(!list) return;
+    if(list.querySelectorAll('.palette-row').length>=5) return;
+    var row=document.createElement('div'); row.className='palette-row';
+
+    var color=document.createElement('input'); color.type='color'; color.className='palette-color';
+    color.value='#'+normalizeHex(p&&p.color);
+
+    var hex=document.createElement('span'); hex.className='palette-hex'; hex.textContent=color.value.toUpperCase();
+
+    var name=document.createElement('input'); name.type='text'; name.className='palette-name';
+    name.placeholder='颜色名称'; name.maxLength=12; name.value=(p&&p.name)||'';
+
+    var note=document.createElement('input'); note.type='text'; note.className='palette-note';
+    note.placeholder='用途说明'; note.maxLength=24; note.value=(p&&p.note)||'';
+
+    var del=document.createElement('button'); del.type='button'; del.className='palette-del'; del.textContent='×'; del.title='删除颜色';
+
+    color.addEventListener('input',function(){ hex.textContent=color.value.toUpperCase(); scheduleSave(); });
+    name.addEventListener('input',scheduleSave);
+    note.addEventListener('input',scheduleSave);
+    del.onclick=function(){ row.parentNode.removeChild(row); updatePaletteTools(); scheduleSave(); };
+
+    row.appendChild(color); row.appendChild(hex); row.appendChild(name); row.appendChild(note); row.appendChild(del);
+    list.appendChild(row); updatePaletteTools();
+  }
+  function renderPaletteRows(palette){
+    var list=$('paletteList'); if(!list) return;
+    list.innerHTML='';
+    listOf(palette).slice(0,5).forEach(function(p){ addPaletteRow(p); });
+    updatePaletteTools();
+  }
+  function readPaletteRows(){
+    var rows=document.querySelectorAll('#paletteList .palette-row');
+    return Array.prototype.map.call(rows,function(row,i){
+      var color=row.querySelector('.palette-color');
+      var name=row.querySelector('.palette-name');
+      var note=row.querySelector('.palette-note');
+      return {
+        name:(name.value||'').trim()||('颜色'+(i+1)),
+        color:normalizeHex(color.value),
+        note:(note.value||'').trim()
+      };
+    }).slice(0,5);
+  }
+  function initPalettePresets(){
+    var sel=$('palettePreset'); if(!sel) return;
+    sel.innerHTML='';
+    Object.keys(PALETTE_PRESETS).forEach(function(k){
+      var o=document.createElement('option'); o.value=k; o.textContent=k; sel.appendChild(o);
+    });
+  }
+  function applyPalettePreset(){
+    var key=$('palettePreset').value;
+    var preset=PALETTE_PRESETS[key];
+    if(!preset) return;
+    renderPaletteRows(preset); scheduleSave(); toast('已应用配色预设：'+key);
+  }
+  function readChecklist(){
+    return {
+      enabled:$('checklistEnabled').checked,
+      title:$('checklistTitle').value.trim()||'出行物品',
+      subtitle:$('checklistSubtitle').value.trim(),
+      survival:checklistLines($('checklistSurvival').value),
+      shooting:checklistLines($('checklistShooting').value),
+      styling:checklistLines($('checklistStyling').value),
+      palette:readPaletteRows()
+    };
+  }
+  function applyChecklist(c){
+    c=(c && typeof c==='object')?c:defaultChecklist();
+    $('checklistEnabled').checked=c.enabled!==false;
+    $('checklistTitle').value=c.title||'出行物品';
+    $('checklistSubtitle').value=c.subtitle||'';
+    $('checklistSurvival').value=listOf(c.survival).join('\n');
+    $('checklistShooting').value=listOf(c.shooting).join('\n');
+    $('checklistStyling').value=listOf(c.styling).join('\n');
+    renderPaletteRows(listOf(c.palette));
   }
 
   function toast(msg){
@@ -257,7 +501,8 @@
         date:$('planDate').value.trim(), location:$('planLocation').value.trim(),
         model:$('planModel').value.trim(), style:$('planStyle').value.trim(),
         gear:$('planGear').value.trim(), note:$('planNote').value.trim()
-      }
+      },
+      checklist:readChecklist()
     };
   }
   function applySettings(s){
@@ -279,6 +524,7 @@
     $('planDate').value=plan.date||''; $('planLocation').value=plan.location||'';
     $('planModel').value=plan.model||''; $('planStyle').value=plan.style||'';
     $('planGear').value=plan.gear||''; $('planNote').value=plan.note||'';
+    applyChecklist(s.checklist);
     pendingTplId=s.tplId||'';
     if($('tplSelect')) $('tplSelect').value=pendingTplId;
   }
@@ -439,6 +685,31 @@
   };
   // 启动时加载规则库
   ProjectStorage.getFetchRules().then(function(d){ fetchRules=d||fetchRules; }).catch(function(){});
+
+  // ---- 主题名称维护 ----
+  $('themeRenameBtn').addEventListener('click',function(){
+    renderThemeNameEditor(); $('themeNameMask').classList.add('show');
+  });
+  $('themeNameCancel').onclick=function(){ $('themeNameMask').classList.remove('show'); };
+  $('themeNameMask').onclick=function(e){ if(e.target===$('themeNameMask')) $('themeNameMask').classList.remove('show'); };
+  $('themeNameReset').onclick=function(){
+    var inputs=document.querySelectorAll('#themeNameList input[data-theme]');
+    for(var i=0;i<inputs.length;i++) inputs[i].value=THEME_DEFAULT_NAMES[inputs[i].dataset.theme]||'';
+  };
+  $('themeNameSave').onclick=function(){
+    var names={};
+    var inputs=document.querySelectorAll('#themeNameList input[data-theme]');
+    for(var i=0;i<inputs.length;i++){
+      var key=inputs[i].dataset.theme;
+      names[key]=inputs[i].value.trim()||THEME_DEFAULT_NAMES[key];
+    }
+    ProjectStorage.saveThemeNames({version:1,names:names}).then(function(){
+      applyThemeNames(names);
+      $('themeNameMask').classList.remove('show');
+      toast('主题名称已保存');
+    }).catch(function(e){ toast('保存失败：'+e.message); });
+  };
+  ProjectStorage.getThemeNames().then(function(d){ applyThemeNames(d && d.names); }).catch(function(){});
 
   // ---- 打开项目 ----
   var currentExportFile=null;
@@ -647,10 +918,20 @@
   }
   ['cols','perPage'].forEach(function(id){ $(id).addEventListener('change',render); });
   ['ratio','perPage','cols','fit','bg','title','pageNum',
-   'planDate','planLocation','planModel','planStyle','planGear','planNote'].forEach(function(id){
+   'planDate','planLocation','planModel','planStyle','planGear','planNote',
+   'checklistEnabled','checklistTitle','checklistSubtitle','checklistSurvival',
+   'checklistShooting','checklistStyling'].forEach(function(id){
     $(id).addEventListener('change',scheduleSave);
     $(id).addEventListener('input',scheduleSave);
   });
+  $('checklistReset').onclick=function(){
+    applyChecklist(defaultChecklist()); scheduleSave(); toast('已恢复出行物品示例');
+  };
+  initPalettePresets();
+  $('paletteApply').onclick=applyPalettePreset;
+  $('paletteAdd').onclick=function(){
+    addPaletteRow({name:'',color:'C99A2E',note:''}); scheduleSave();
+  };
   // 手动改背景色后，高亮色卡切到"自定义背景"状态（主题仍保留，仅背景被覆盖）
   $('bg').addEventListener('change',function(){ renderThemeSwatches(); });
   renderThemeSwatches(); // 初次渲染（项目加载后 applySettings 会再刷新）
@@ -711,7 +992,11 @@
       pptx.layout='CUSTOM';
       var coverTitle=title||($('projName').value.trim()||'摄影作品集');
       pptx.author='PhotoKit'; pptx.subject='拍摄作品集'; pptx.title=coverTitle;
-      var total=Math.ceil(images.length/per), offset=1; // 首页始终存在
+      var total=Math.ceil(images.length/per);
+      var checklist=readChecklist();
+      var hasChecklist=checklist.enabled && (checklist.survival.length || checklist.shooting.length || checklist.styling.length || checklist.palette.length);
+      var offset=1+(hasChecklist?1:0); // 首页始终存在；清单页插在图片页之前
+      var totalSlides=total+offset;
 
       // 主题装饰：顶部/底部色条（仅季节主题启用）
       function addFrame(slide){
@@ -720,6 +1005,11 @@
           fill:{color:theme.accent},line:{color:theme.accent}});
         slide.addShape(pptx.ShapeType.rect,{x:0,y:slideH-0.10,w:slideW,h:0.10,
           fill:{color:theme.accent},line:{color:theme.accent}});
+      }
+      function addPageNum(slide,no){
+        if(!pageNum) return;
+        slide.addText(no+' / '+totalSlides,{x:margin,y:slideH-margin-0.35,
+          w:slideW-2*margin,h:0.35,fontSize:12,color:theme.pageNum,align:'right'});
       }
 
       // ===== 首页：标题 + 拍摄计划 =====
@@ -760,6 +1050,83 @@
           fontSize:13,color:theme.ink,valign:'top',lineSpacingMultiple:1.55});
       }
       addFrame(cover);
+
+      // ===== 第 2 页：出行物品 =====
+      if(hasChecklist){
+        var cl=pptx.addSlide(); cl.background={color:bgRaw}; addFrame(cl);
+        var cm=0.5, contentW=slideW-2*cm;
+        var clTitle=checklist.title||'出行物品';
+        var clSub=checklist.subtitle||'';
+        cl.addText(clTitle,{x:cm,y:0.38,w:contentW,h:0.65,
+          fontSize:theme.deco?26:24,bold:true,color:theme.ink,valign:'mid'});
+        if(clSub) cl.addText(clSub,{x:cm,y:1.02,w:contentW,h:0.3,
+          fontSize:11,color:theme.accent,valign:'mid'});
+        cl.addShape(pptx.ShapeType.rect,{x:cm,y:1.38,w:1.2,h:0.045,
+          fill:{color:theme.accent},line:{color:theme.accent}});
+
+        var clTop=1.62, cardGap=0.18;
+        var oldMainH=Math.max(2.1,slideH-clTop-Math.max(2.3,slideH*0.26)-0.2-cm);
+        var listH=Math.max(1.75,oldMainH*0.4);
+        var cardW=(contentW-cardGap)/2;
+        var listFS=listH<2.2?8.4:9.4;
+        var listLS=listH<2.2?1.15:1.35;
+        var checklistCard=function(x,title,items){
+          cl.addShape(pptx.ShapeType.rect,{x:x,y:clTop,w:cardW,h:listH,
+            fill:{color:theme.noteFill},line:{color:theme.noteBorder,pt:1}});
+          cl.addText(title,{x:x+0.24,y:clTop+0.16,w:cardW-0.48,h:0.32,
+            fontSize:13.5,bold:true,color:theme.ink});
+          var lines=(items||[]).map(function(v){return '• '+v;}).join('\n');
+          if(lines) cl.addText(lines,{x:x+0.24,y:clTop+0.54,w:cardW-0.48,h:listH-0.7,
+            fontSize:listFS,color:theme.noteText,valign:'top',lineSpacingMultiple:listLS});
+        };
+        checklistCard(cm,'拍摄用品',checklist.shooting);
+        checklistCard(cm+cardW+cardGap,'出行物品',checklist.survival);
+
+        var restTop=clTop+listH+0.2;
+        var restH=Math.max(2.8,slideH-cm-restTop);
+        var restGap=0.16;
+        var styleH=(restH-restGap)*0.55;
+        var paletteH=restH-restGap-styleH;
+
+        cl.addShape(pptx.ShapeType.rect,{x:cm,y:restTop,w:contentW,h:styleH,
+          fill:{color:theme.noteFill},line:{color:theme.noteBorder,pt:1}});
+        cl.addText('模特穿搭、道具',{x:cm+0.24,y:restTop+0.16,w:contentW-0.48,h:0.32,
+          fontSize:14,bold:true,color:theme.ink});
+        var styleText=(checklist.styling||[]).map(function(v){return '• '+v;}).join('\n');
+        if(styleText) cl.addText(styleText,{x:cm+0.24,y:restTop+0.56,w:contentW-0.48,
+          h:Math.max(0.55,styleH-0.72),fontSize:9.3,color:theme.noteText,
+          valign:'top',lineSpacingMultiple:1.4});
+
+        var palTop=restTop+styleH+restGap;
+        cl.addShape(pptx.ShapeType.rect,{x:cm,y:palTop,w:contentW,h:paletteH,
+          fill:{color:theme.noteFill},line:{color:theme.noteBorder,pt:1}});
+        cl.addText('本期主题颜色搭配',{x:cm+0.24,y:palTop+0.16,w:contentW-0.48,h:0.32,
+          fontSize:14,bold:true,color:theme.ink});
+
+        var palette=checklist.palette||[];
+        if(palette.length){
+          var pc=Math.min(palette.length,5), pGap=0.16;
+          var pW=(contentW-0.48-pGap*(pc-1))/pc;
+          var pAvail=Math.max(0.6,paletteH-0.8);
+          var chipH=Math.min(0.7,Math.max(0.26,pAvail*0.28));
+          var blockH=chipH+0.36;
+          var pStart=palTop+0.58+Math.max(0,(pAvail-blockH)/2);
+          for(var pi=0;pi<pc;pi++){
+            var pal=palette[pi], px=cm+0.24+pi*(pW+pGap);
+            cl.addShape(pptx.ShapeType.rect,{x:px,y:pStart,w:pW,h:chipH,
+              fill:{color:pal.color||'CCCCCC'},line:{color:pal.color||'CCCCCC'}});
+            cl.addText(pal.name||'',{x:px,y:pStart+chipH+0.08,w:pW,h:0.24,
+              fontSize:9,bold:true,color:theme.ink,align:'center'});
+            if(pal.note) cl.addText(pal.note,{x:px,y:pStart+chipH+0.31,w:pW,h:0.2,
+              fontSize:7.5,color:theme.pageNum,align:'center'});
+          }
+        }else{
+          cl.addText('在编辑页添加本期配色…',{x:cm+0.24,y:palTop+0.62,w:contentW-0.48,h:0.4,
+            fontSize:9,color:theme.pageNum,align:'center'});
+        }
+        addPageNum(cl,2);
+      }
+
       for(var p=0;p<total;p++){
         var slide=pptx.addSlide(); slide.background={color:bgRaw};
         addFrame(slide);
@@ -785,10 +1152,7 @@
             });
           }
         }
-        if(pageNum){
-          slide.addText((p+1)+' / '+total,{x:margin,y:slideH-margin-0.35,
-            w:slideW-2*margin,h:0.35,fontSize:12,color:theme.pageNum,align:'right'});
-        }
+        addPageNum(slide,p+1+offset);
       }
       barIn.style.width='100%'; status.textContent='正在保存到导出目录…';
       var blob=await pptx.write({outputType:'blob'});
@@ -796,7 +1160,7 @@
       var res=await ProjectStorage.saveExport(pid, $('projName').value.trim()||'图片集', blob);
       currentExportFile=res.name;
       showExportInfo(res.name,res.path,res.isNew);
-      status.innerHTML='✅ 完成，共 '+(total+offset)+' 页。<br>文件已保存到导出目录。';
+      status.innerHTML='✅ 完成，共 '+totalSlides+' 页。<br>文件已保存到导出目录。';
     }catch(err){
       status.textContent='生成失败：'+err.message;
     }finally{

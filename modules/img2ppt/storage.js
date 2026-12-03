@@ -1,4 +1,4 @@
-/* 图片转 PPT · 存储适配层
+/* 摄影策划案PPT制作 · 存储适配层
    页面只调这些接口，底层落到本地文件包 API。 */
 (function(global){
   "use strict";
@@ -61,6 +61,15 @@
     reveal: function(id){
       return post("../../api/export/reveal", {id:id})
         .then(function(d){ if(!d.ok) throw new Error(d.error||"打开失败"); return d; });
+    },
+    getThemeNames: function(){
+      return req("../../api/theme-names").then(function(d){
+        return d.ok ? d.data : {version:1,names:{}};
+      });
+    },
+    saveThemeNames: function(data){
+      return post("../../api/theme-names/save", {data:data})
+        .then(function(d){ if(!d.ok) throw new Error(d.error||"保存主题名称失败"); return d.data; });
     },
     getTemplates: function(){
       return req("../../api/templates").then(function(d){

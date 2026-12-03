@@ -147,9 +147,22 @@
     },
     {
       "id": "t_blank",
-      "name": "纯空框",
+      "name": "拍摄方式",
       "height": 1.1,
-      "fields": []
+      "fields": [
+        {
+          "label": "动作：",
+          "items": []
+        },
+        {
+          "label": "拍法：",
+          "items": []
+        },
+        {
+          "label": "用光：",
+          "items": []
+        }
+      ]
     }
   ]
 }

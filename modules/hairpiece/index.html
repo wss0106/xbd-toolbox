@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电子假发片 / 发丝片生成器</title>
+<style>
+/* ============================================================
+   电子假发片 / 发丝片生成器 —— 全部样式内联，单文件可直接双击运行
+   ============================================================ */
+:root{
+  --bg:#F7F8F3; --card:#FFFFFF; --ink:#1E3325; --sub:#5A6F5E;
+  --accent:#5C8A6B; --accent-dark:#4A7559; --accent-soft:#E3EDE4; --line:#D3DED2;
+  --radius:14px; --shadow:0 6px 24px rgba(36,58,44,.08);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.6;
+}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1280px;margin:0 auto;padding:20px}
+
+/* 顶栏 */
+.topbar{background:var(--card);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;padding-top:12px;padding-bottom:12px}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600}
+.brand .logo{width:30px;height:30px;border-radius:9px;background:var(--accent);color:#fff;
+  display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.nav{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+.nav a{padding:6px 10px;border-radius:8px}
+.nav a:hover{background:var(--accent-soft);color:var(--accent)}
+
+/* 页头 */
+.page-head{margin-bottom:16px}
+.page-head h1{font-size:22px}
+.page-head p{font-size:13px;color:var(--sub);margin-top:4px;max-width:760px}
+
+/* 两栏布局 */
+.app{display:grid;grid-template-columns:352px minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:980px){.app{grid-template-columns:1fr}}
+
+/* 参数面板 */
+.panel{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:4px 18px 16px;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
+.grp{padding:14px 0;border-bottom:1px solid var(--line)}
+.grp:last-of-type{border-bottom:none}
+.grp h2{font-size:13px;font-weight:600;color:var(--accent);letter-spacing:.4px;
+  display:flex;align-items:center;gap:7px;margin-bottom:11px}
+.grp h2::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--accent)}
+
+/* 模式切换（发片 / 单根发丝） */
+.mode-switch{display:flex;gap:6px;background:var(--accent-soft);border-radius:10px;padding:4px;margin:14px 0 4px}
+.mode-btn{flex:1;border:none;background:transparent;font-family:inherit;font-size:13px;font-weight:600;
+  color:var(--accent-dark);padding:8px 6px;border-radius:8px;cursor:pointer;transition:.15s}
+.mode-btn:hover{background:rgba(255,255,255,.6)}
+.mode-btn.active{background:#fff;color:var(--accent);box-shadow:0 1px 4px rgba(36,58,44,.14)}
+/* 按当前模式隐藏不相关参数 */
+body[data-mode="piece"] .mode-strand{display:none!important}
+body[data-mode="strand"] .mode-piece{display:none!important}
+.row{margin-bottom:11px}
+.row:last-child{margin-bottom:0}
+.row-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:12px;color:var(--sub);margin-bottom:3px}
+.row-head output{font-family:var(--mono);font-size:12px;color:var(--ink)}
+
+/* 滑块 */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--accent-soft)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;
+  border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--accent-soft)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border:2px solid #fff;border-radius:50%;
+  background:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+
+/* 颜色 / 数字 / 下拉 */
+input[type=color]{width:100%;height:34px;padding:2px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;cursor:pointer}
+input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;
+  font-size:13px;font-family:inherit;color:var(--ink);background:#fff;outline:none}
+input[type=number]:focus,select:focus{border-color:var(--accent)}
+.inline{display:flex;gap:8px}
+.inline input{flex:1;min-width:0}
+
+/* 按钮 */
+.btn{cursor:pointer;border:none;border-radius:9px;font-family:inherit;font-size:13px;
+  font-weight:600;padding:9px 14px;transition:.15s;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-dark)}
+.btn-ghost{background:var(--accent-soft);color:var(--accent)}
+.btn-ghost:hover{background:#D4E4D6}
+.btn-line{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn-line:hover{border-color:var(--accent);color:var(--accent)}
+.btn-block{width:100%;padding:11px 14px;font-size:14px}
+.btn-row{display:flex;gap:8px}
+.btn-row .btn{flex:1}
+
+/* 预览区 */
+.stage{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:16px;display:flex;flex-direction:column;gap:12px}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  font-size:12px;color:var(--sub);flex-wrap:wrap}
+.stage-bar .mono{font-family:var(--mono)}
+/* 棋盘格只做预览，不进入导出 Canvas */
+.canvas-frame{border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  background-color:#fff;
+  background-image:
+    linear-gradient(45deg,#E7EAE4 25%,transparent 25%,transparent 75%,#E7EAE4 75%),
+    linear-gradient(45deg,#E7EAE4 25%,transparent 25%,transparent 75%,#E7EAE4 75%);
+  background-size:28px 28px;background-position:0 0,14px 14px}
+.canvas-frame canvas{display:block;width:100%;height:auto}
+.tip{font-size:12px;color:#8AA08D}
+.hint{font-size:11px;color:var(--sub);margin-top:8px;line-height:1.7}
+.kbd{font-family:var(--mono);background:var(--accent-soft);border-radius:5px;
+  padding:0 5px;font-size:11px;color:var(--accent-dark)}
+
+/* 提示条 */
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);
+  color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;z-index:99;
+  opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body data-mode="piece">
+
+<div class="topbar"><div class="wrap">
+  <div class="brand"><span class="logo">P</span>PhotoKit</div>
+  <nav class="nav">
+    <a href="../../index.html">首页</a>
+    <a href="../../index.html">功能模块</a>
+    <span>发丝片生成器</span>
+  </nav>
+</div></div>
+
+<div class="wrap">
+  <div class="page-head">
+    <h1>电子假发片 / 发丝片生成器</h1>
+    <p>纯 Canvas 2D 绘制，不需要上传图片、不调用模型。支持「发片模式」生成成束发丝片，也支持「单根发丝」生成自然弯曲的单根发丝；导出透明背景 PNG，直接拿去 Photoshop / Procreate 里合成。</p>
+  </div>
+
+  <div class="app">
+    <!-- ================= 参数面板 ================= -->
+    <aside class="panel">
+
+      <div class="mode-switch">
+        <button class="mode-btn active" type="button" data-mode="piece">发片模式</button>
+        <button class="mode-btn" type="button" data-mode="strand">单根发丝</button>
+      </div>
+
+      <section class="grp">
+        <h2>预设</h2>
+        <div class="row">
+          <select id="presetSelect" title="选择一套预设参数">
+            <option value="">自定义</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="grp">
+        <h2>颜色</h2>
+        <div class="row">
+          <div class="row-head"><label for="p-mainColor">主色</label><output id="v-mainColor"></output></div>
+          <input type="color" id="p-mainColor" data-key="mainColor">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-highlightColor">高光色</label><output id="v-highlightColor"></output></div>
+          <input type="color" id="p-highlightColor" data-key="highlightColor">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-shadowColor">阴影色</label><output id="v-shadowColor"></output></div>
+          <input type="color" id="p-shadowColor" data-key="shadowColor">
+        </div>
+      </section>
+
+      <section class="grp">
+        <h2>形态</h2>
+        <div class="row">
+          <div class="row-head"><label for="p-rootX">发根 X</label><output id="v-rootX"></output></div>
+          <input type="range" id="p-rootX" data-key="rootX" min="0" max="1024" step="1" data-unit="px">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-rootY">发根 Y</label><output id="v-rootY"></output></div>
+          <input type="range" id="p-rootY" data-key="rootY" min="0" max="1024" step="1" data-unit="px">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-rootWidth">发根宽度</label><output id="v-rootWidth"></output></div>
+          <input type="range" id="p-rootWidth" data-key="rootWidth" min="0" max="700" step="2" data-unit="px">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-angle">方向</label><output id="v-angle"></output></div>
+          <input type="range" id="p-angle" data-key="angle" min="0" max="360" step="1" data-unit="°">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-length">长度</label><output id="v-length"></output></div>
+          <input type="range" id="p-length" data-key="length" min="60" max="1000" step="2" data-unit="px">
+        </div>
+        <div class="row mode-piece">
+          <div class="row-head"><label for="p-spread">展开角度</label><output id="v-spread"></output></div>
+          <input type="range" id="p-spread" data-key="spread" min="0" max="180" step="1" data-unit="°">
+        </div>
+        <div class="row mode-piece">
+          <div class="row-head"><label for="p-density">发丝密度</label><output id="v-density"></output></div>
+          <input type="range" id="p-density" data-key="density" min="20" max="200" step="1" data-unit="根">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-thickness">发丝粗细</label><output id="v-thickness"></output></div>
+          <input type="range" id="p-thickness" data-key="thickness" min="0.5" max="12" step="0.1" data-unit="px">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-curl">弯曲度</label><output id="v-curl"></output></div>
+          <input type="range" id="p-curl" data-key="curl" min="0" max="1.5" step="0.01">
+        </div>
+        <div class="row mode-strand">
+          <div class="row-head"><label for="p-strands">发丝根数</label><output id="v-strands"></output></div>
+          <input type="range" id="p-strands" data-key="strands" min="1" max="140" step="1" data-unit="根">
+        </div>
+        <div class="row mode-strand">
+          <div class="row-head"><label for="p-scatter">散布角度</label><output id="v-scatter"></output></div>
+          <input type="range" id="p-scatter" data-key="scatter" min="0" max="180" step="1" data-unit="°">
+        </div>
+        <div class="row mode-strand">
+          <div class="row-head"><label for="p-waves">弯折次数</label><output id="v-waves"></output></div>
+          <input type="range" id="p-waves" data-key="waves" min="0.2" max="3.5" step="0.05">
+        </div>
+        <div class="row mode-strand">
+          <div class="row-head"><label for="p-tip">发梢收尖</label><output id="v-tip"></output></div>
+          <input type="range" id="p-tip" data-key="tip" min="0" max="1" step="0.01">
+        </div>
+      </section>
+
+      <section class="grp">
+        <h2>随机性与透明度</h2>
+        <div class="row">
+          <div class="row-head"><label for="p-jitter">随机扰动</label><output id="v-jitter"></output></div>
+          <input type="range" id="p-jitter" data-key="jitter" min="0" max="1" step="0.01">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-taper">发梢渐隐</label><output id="v-taper"></output></div>
+          <input type="range" id="p-taper" data-key="taper" min="0" max="1" step="0.01">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-opacity">整体透明度</label><output id="v-opacity"></output></div>
+          <input type="range" id="p-opacity" data-key="opacity" min="0.05" max="1" step="0.01">
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="p-seed">随机种子</label></div>
+          <div class="inline">
+            <input type="number" id="p-seed" data-key="seed" min="0" max="999999999" step="1">
+            <button class="btn btn-ghost" id="seedBtn" type="button">随机种子</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="grp">
+        <h2>画布与导出</h2>
+        <div class="row">
+          <div class="row-head"><label for="canvasSize">画布尺寸</label></div>
+          <select id="canvasSize">
+            <option value="512">512 × 512</option>
+            <option value="1024" selected>1024 × 1024</option>
+            <option value="2048">2048 × 2048</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="row-head"><label for="exportScale">导出倍率</label></div>
+          <select id="exportScale">
+            <option value="1" selected>1x（同画布）</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+          </select>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary btn-block" id="exportBtn" type="button">导出 PNG（透明背景）</button>
+        </div>
+        <div class="row">
+          <div class="btn-row">
+            <button class="btn btn-line" id="resetBtn" type="button">重置参数</button>
+            <button class="btn btn-line" id="redrawBtn" type="button">重绘</button>
+          </div>
+        </div>
+        <div class="hint">
+          快捷键：<span class="kbd">空格</span> 重绘 · <span class="kbd">Ctrl/⌘ + S</span> 导出
+        </div>
+      </section>
+    </aside>
+
+    <!-- ================= 预览区 ================= -->
+    <main class="stage">
+      <div class="stage-bar">
+        <span id="status">准备就绪</span>
+        <span class="mono" id="fileName">hair-piece.png</span>
+      </div>
+      <div class="canvas-frame">
+        <canvas id="preview" width="1024" height="1024"></canvas>
+      </div>
+      <div class="tip">棋盘格只是预览用的透明底提示，导出图片里只有发丝，其余区域完全透明。切换模式时两套参数各自保留。</div>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============================================================
+     1. 配置对象（所有可调参数集中在这里，方便后续维护）
+     ============================================================ */
+  var CONFIG = {
+    designSize: 1024,      // 参数坐标系边长：发根坐标 / 长度都按 1024 空间理解
+    canvasSize: 1024,      // 当前画布边长（预览 & 导出基准）
+    exportScale: 1,        // 导出倍率：1 / 2 / 4
+
+    // 默认参数（同时也是「重置参数」的目标）
+    defaults: {
+      mainColor: "#7A5CF0",
+      highlightColor: "#CFC0FF",
+      shadowColor: "#3B2A80",
+      rootX: 512,
+      rootY: 150,
+      rootWidth: 30,
+      angle: 90,
+      length: 700,
+      spread: 28,
+      density: 180,
+      thickness: 4.6,
+      curl: 0.28,
+      jitter: 0.24,
+      taper: 0.5,
+      opacity: 1,
+      seed: 20261208
+    },
+
+    // 三层发丝的粗细 / 透明度 / 侧向偏移（offset 单位：基础线宽）
+    // curve：沿发丝方向（0 根 → 1 梢）的透明度权重曲线
+    // blendTone：单根颜色向阴影色混合，让发片有深浅层次
+    // onlySheen：只有被抽中的部分发丝画高光，避免整片发白
+    layers: [
+      { colorKey: "shadowColor",    widthMul: 2.30, alpha: 0.30, offset:  0.60, curve: "root"  }, // 阴影层：更粗更淡、根部更重
+      { colorKey: "mainColor",      widthMul: 1.00, alpha: 0.95, offset:  0.00, curve: "flat", blendTone: true }, // 主色层
+      { colorKey: "highlightColor", widthMul: 0.55, alpha: 0.34, offset:  0.00, curve: "sheen", onlySheen: true } // 高光层：细、中段最亮
+    ],
+
+    // 渲染细节
+    render: {
+      segments: 14,        // 每根发丝的采样段数，越大越顺滑但更慢
+      tipShrink: 0.55,     // 发梢变细比例（0 = 等宽）
+      rootShade: 0,        // 发根柔和暗影强度（>0 会在发根叠一团椭圆暗影，一般保持 0）
+      rootSpread: 6,       // 发根起始点散布半径（会叠加粗细）
+      edgeShorten: 0.34,   // 扇形两侧比中间短多少
+      stagger: 0.12,       // 发根沿方向前后错开的幅度（占总长比例），制造层叠感
+      lenVariation: 0.38,  // 单根长度随机幅度
+      lockSize: 6,         // 每「束」大约几根发丝（1 = 完全独立，无成束感）
+      lockOverlap: 1.25,   // 束与束之间的角度重叠系数（>1 更连贯，<1 更分明）
+      toneMix: 0.45,       // 单根主色向阴影色混合的最大比例
+      sheenChance: 0.55,   // 有多少比例的发丝带高光
+
+      // 整体明暗过渡（只作用在发丝像素上，不会产生背景色块）
+      overlay: { enable: true, rootShade: 0.16, sheen: 0.10, sheenPos: 0.45 }
+    },
+
+    // 形态预设
+    presets: {
+      bangs:   { name: "齐刘海",       rootX: 512, rootY: 170, rootWidth: 420, angle: 90, length: 360, spread: 26,  density: 190, thickness: 4.2, curl: 0.10, jitter: 0.18, taper: 0.42 },
+      side:    { name: "侧发片",       rootX: 320, rootY: 160, rootWidth: 70,  angle: 70, length: 620, spread: 34,  density: 150, thickness: 4.2, curl: 0.42, jitter: 0.26, taper: 0.55 },
+      wisp:    { name: "碎发片",       rootX: 512, rootY: 200, rootWidth: 20,  angle: 95, length: 400, spread: 60,  density: 90,  thickness: 2.4, curl: 0.70, jitter: 0.60, taper: 0.80 },
+      twintail:{ name: "双马尾发片",   rootX: 470, rootY: 190, rootWidth: 130, angle: 68, length: 620, spread: 38,  density: 190, thickness: 3.8, curl: 0.55, jitter: 0.30, taper: 0.58 }
+    },
+
+    /* ---------- 单根发丝模式 ---------- */
+    // 单根发丝只画一根，参数更贴近「一缕头发」：弯折次数、收尖、自然抖动
+    strandDefaults: {
+      mainColor: "#7A5CF0",
+      highlightColor: "#CFC0FF",
+      shadowColor: "#3B2A80",
+      rootX: 430,
+      rootY: 70,
+      angle: 78,
+      length: 860,
+      strands: 1,     // 根数：1 = 单根，多了就是飞散发丝
+      scatter: 0,     // 方向散布角度（根数 > 1 时生效）
+      rootWidth: 0,   // 发根铺开宽度：0 = 同一点出发
+      thickness: 9,
+      curl: 0.62,
+      waves: 1.4,
+      tip: 0.9,
+      jitter: 0.35,
+      taper: 0.45,
+      opacity: 1,
+      seed: 20261208
+    },
+
+    // 单根发丝形态预设
+    strandPresets: {
+      // 从发块边缘翘出来的「单根」长丝：极细、几乎横穿画面、弯曲很缓、末梢渐隐
+      edgeArc:  { name: "边缘单丝",   strands: 1, scatter: 0, rootWidth: 0, rootX: 40, rootY: 300, angle: 6,   length: 980, thickness: 1.8, curl: 0.22, waves: 0.6,  tip: 0.88, jitter: 0.30, taper: 0.78, opacity: 0.95 },
+      edgeS:    { name: "边缘 S 丝",   strands: 1, scatter: 0, rootWidth: 0, rootX: 30, rootY: 700, angle: 348, length: 950, thickness: 1.6, curl: 0.55, waves: 1.5,  tip: 0.90, jitter: 0.42, taper: 0.80, opacity: 0.95 },
+      edgeHang: { name: "边缘垂丝",   strands: 1, scatter: 0, rootWidth: 0, rootX: 70, rootY: 60,  angle: 82,  length: 900, thickness: 1.4, curl: 0.30, waves: 0.8,  tip: 0.92, jitter: 0.45, taper: 0.85, opacity: 0.90 },
+      straight: { name: "直发微弯",   curl: 0.22, waves: 0.9, jitter: 0.18, length: 900, thickness: 8 },
+      softS:    { name: "自然 S 弯",  curl: 0.62, waves: 1.4, jitter: 0.35, length: 860, thickness: 9 },
+      wave:     { name: "大波浪",     curl: 1.05, waves: 2.6, jitter: 0.30, length: 900, thickness: 10 },
+      flick:    { name: "发梢上翘",   curl: 0.85, waves: 1.7, jitter: 0.45, angle: 84, length: 820, thickness: 8 },
+      // 模拟照片里那种极细、柔和飘散的飞丝（flyaway）
+      flyaway:  { name: "飞散发丝",   strands: 55,  scatter: 48, rootWidth: 240, angle: 342, rootX: 90, rootY: 660, length: 860, thickness: 2.2, curl: 0.34, waves: 0.75, tip: 0.95, jitter: 0.62, taper: 0.82, opacity: 0.85 },
+      flyDense: { name: "密飞丝",     strands: 110, scatter: 42, rootWidth: 300, angle: 344, rootX: 110, rootY: 650, length: 820, thickness: 1.6, curl: 0.30, waves: 0.65, tip: 0.98, jitter: 0.70, taper: 0.88, opacity: 0.75 },
+
+    },
+
+    // 单根发丝的绘制细节：用「可变宽度的丝带」填充，边缘自然
+    strand: {
+      segments: 64,        // 中心线采样点数
+      curvePower: 1.35,    // 弯曲包络指数：越大越「根部直、梢部弯」
+      bigWeight: 0.20,     // 主弯幅度（× 长度 × 弯曲度）
+      fineWeight: 0.085,   // 次弯幅度，制造 S 形
+      microWeight: 0.012,  // 高频细抖（× 长度 × 随机扰动）
+      bulge: 0.10,         // 中段略微变粗的比例
+      rootThin: 0.52,      // 根部收细比例
+      layers: [            // 三层：阴影 → 主色 → 高光（offset 单位：基础线宽）
+        { colorKey: "shadowColor",    widthMul: 1.70, alpha: 0.18, offset:  0.30 },
+        { colorKey: "mainColor",      widthMul: 1.00, alpha: 0.95, offset:  0.00 },
+        { colorKey: "highlightColor", widthMul: 0.40, alpha: 0.60, offset: -0.26, sheenOnly: true }
+      ]
+    }
+  };
+
+  /* ============================================================
+     2. 运行时状态与 DOM
+     ============================================================ */
+  // 两种模式各自保存一份参数，切换模式互不覆盖
+  var MODE_DEFAULTS = {
+    piece: CONFIG.defaults,
+    strand: CONFIG.strandDefaults
+  };
+  var STATES = {
+    piece: Object.assign({}, CONFIG.defaults),
+    strand: Object.assign({}, CONFIG.strandDefaults)
+  };
+  var mode = "piece";
+  var state = STATES.piece;      // 始终指向当前模式的参数对象
+
+  var $ = function (id) { return document.getElementById(id); };
+  var preview = $("preview");
+  var pctx = preview.getContext("2d");
+  var statusEl = $("status");
+  var fileNameEl = $("fileName");
+  var presetSelect = $("presetSelect");
+  var toastEl = $("toast");
+
+  var boundInputs = Array.prototype.slice.call(document.querySelectorAll("[data-key]"));
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+  }
+
+  /* ============================================================
+     3. 参数 → UI 绑定
+     ============================================================ */
+  function decimalsOf(step) {
+    var s = String(step);
+    return s.indexOf(".") >= 0 ? s.split(".")[1].length : 0;
+  }
+
+  function formatOut(el, value) {
+    var out = $("v-" + el.dataset.key);
+    if (!out) return;
+    if (el.type === "color") { out.textContent = String(value).toUpperCase(); return; }
+    var dec = decimalsOf(el.step);
+    var unit = el.dataset.unit ? " " + el.dataset.unit : "";
+    out.textContent = Number(value).toFixed(dec) + unit;
+  }
+
+  function syncUI() {
+    boundInputs.forEach(function (el) {
+      var key = el.dataset.key;
+      if (!(key in state)) return;          // 当前模式没有的参数就跳过
+      el.value = state[key];
+      formatOut(el, state[key]);
+    });
+    $("canvasSize").value = String(CONFIG.canvasSize);
+    $("exportScale").value = String(CONFIG.exportScale);
+  }
+
+  /* 模式切换：发片 / 单根发丝 */
+  function setMode(next) {
+    if (next === mode) return;
+    mode = next;
+    state = STATES[mode];
+    document.body.dataset.mode = mode;
+    Array.prototype.forEach.call(document.querySelectorAll(".mode-btn"), function (b) {
+      b.classList.toggle("active", b.dataset.mode === mode);
+    });
+    fillPresetOptions();
+    syncUI();
+    fileNameEl.textContent = exportFileName();
+    drawPreview();
+    toast(mode === "piece" ? "已切换到发片模式" : "已切换到单根发丝模式");
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".mode-btn"), function (btn) {
+    btn.addEventListener("click", function () { setMode(btn.dataset.mode); });
+  });
+
+  boundInputs.forEach(function (el) {
+    el.addEventListener("input", function () {
+      var key = el.dataset.key;
+      if (el.type === "color") {
+        state[key] = el.value;
+      } else if (el.type === "number") {
+        state[key] = el.value === "" ? 0 : Math.max(0, Math.floor(Number(el.value) || 0));
+      } else {
+        state[key] = Number(el.value);
+      }
+      formatOut(el, state[key]);
+      presetSelect.value = "";   // 手动改参数后视为自定义
+      scheduleDraw();
+    });
+  });
+
+  // 预设下拉：发片模式与单根发丝模式各有自己的一套预设
+  function presetList() {
+    return mode === "piece" ? CONFIG.presets : CONFIG.strandPresets;
+  }
+
+  function fillPresetOptions() {
+    var list = presetList();
+    presetSelect.innerHTML = "";
+    var cur = document.createElement("option");
+    cur.value = "";
+    cur.textContent = "自定义";
+    presetSelect.appendChild(cur);
+    Object.keys(list).forEach(function (key) {
+      var opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = list[key].name;
+      presetSelect.appendChild(opt);
+    });
+  }
+  fillPresetOptions();
+
+  presetSelect.addEventListener("change", function () {
+    var p = presetList()[presetSelect.value];
+    if (!p) return;
+    Object.keys(p).forEach(function (k) {
+      if (k !== "name" && k in state) state[k] = p[k];
+    });
+    syncUI();
+    drawPreview();
+    toast("已套用预设：" + p.name);
+  });
+
+  /* ============================================================
+     4. 可复现伪随机（xorshift32，种子决定全部随机量）
+     ============================================================ */
+  function makeRandom(seed) {
+    var s = (Math.floor(Math.abs(Number(seed))) || 1) >>> 0;
+    if (s === 0) s = 0x9E3779B9;
+    return function () {
+      s ^= s << 13; s >>>= 0;
+      s ^= s >>> 17;
+      s ^= s << 5;  s >>>= 0;
+      return s / 4294967296;
+    };
+  }
+
+  function hexToRgba(hex, alpha) {
+    var h = String(hex).replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var num = parseInt(h, 16) || 0;
+    return "rgba(" + ((num >> 16) & 255) + "," + ((num >> 8) & 255) + "," + (num & 255) + "," + alpha + ")";
+  }
+
+  function hexToRgb(hex) {
+    var h = String(hex).replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var num = parseInt(h, 16) || 0;
+    return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+  }
+
+  // 两个颜色按比例混合（t=0 → a，t=1 → b）
+  function mixRgb(a, b, t) {
+    return "rgb(" +
+      Math.round(a[0] + (b[0] - a[0]) * t) + "," +
+      Math.round(a[1] + (b[1] - a[1]) * t) + "," +
+      Math.round(a[2] + (b[2] - a[2]) * t) + ")";
+  }
+
+  /* ============================================================
+     5. 生成每根发丝的几何（一次性算好，三层共用，保证同位）
+     ============================================================ */
+  function buildStrands(p, k) {
+    var rnd = makeRandom(p.seed);
+    var count = Math.max(1, Math.round(p.density));
+    var rootX = p.rootX * k;
+    var rootY = p.rootY * k;
+    var baseLen = p.length * k;
+    var rootSpread = (CONFIG.render.rootSpread + p.thickness * 2.4 + p.length * 0.028) * k;
+    var segs = CONFIG.render.segments;
+    var R = CONFIG.render;
+    var strands = [];
+
+    // 先按「束」生成整体特征：同一束里的发丝共享角度 / 长度 / 弯曲，
+    // 这样看起来是一撮撮发片，而不是一堆互不相干的线。
+    var lockSize = Math.max(1, Math.round(R.lockSize));
+    var lockCount = Math.max(1, Math.ceil(count / lockSize));
+    var locks = [];
+    for (var li = 0; li < lockCount; li++) {
+      var lt = lockCount === 1 ? 0.5 : (li + 0.5) / lockCount;   // 0..1：束在扇形中的位置
+      locks.push({
+        center: (lt - 0.5) * p.spread,                    // 这束的中心角度
+        span: (p.spread / lockCount) * R.lockOverlap,     // 束内展开范围
+        angleJit: (rnd() * 2 - 1) * p.jitter * 9,
+        lenMul: 1 + (rnd() * 2 - 1) * (0.04 + p.jitter * 0.28),
+        bendMul: 1 + (rnd() * 2 - 1) * p.jitter * 0.75,
+        stag: rnd() * R.stagger * (0.3 + p.jitter)
+      });
+    }
+
+    for (var i = 0; i < count; i++) {
+      var t = count === 1 ? 0.5 : i / (count - 1);   // 0..1：在扇形中的位置
+      var side = (t - 0.5) * 2;                       // -1..1：偏左/偏右
+      var lock = locks[Math.min(lockCount - 1, Math.floor(i / lockSize))];
+      var within = ((i % lockSize) + 0.5) / lockSize - 0.5;   // -0.5..0.5：束内位置
+
+      // --- 方向：束中心角度 + 束内偏移 + 随机抖动 ---
+      var fanDeg = lock.center + within * lock.span + lock.angleJit + (rnd() * 2 - 1) * p.jitter * 6;
+      var rad = (p.angle + fanDeg) * Math.PI / 180;
+      var dx = Math.cos(rad), dy = Math.sin(rad);
+      var nx = -dy, ny = dx;                          // 垂直单位向量（弯曲 / 层偏移用）
+
+      // --- 起点：发根附近散布 + 沿方向前后错开（避免所有发丝从同一点冒出来） ---
+      var ra = rnd() * Math.PI * 2;
+      var rr = Math.sqrt(rnd()) * rootSpread;
+      var stagger = lock.stag * baseLen + rnd() * baseLen * 0.06 * p.jitter + rnd() * rootSpread;
+      // 发根沿线铺开（rootWidth 越大越像一片帘子，越小越像一撮发束）
+      var rootLine = (p.rootWidth || 0) * k * 0.5 * (side + (rnd() * 2 - 1) * 0.12);
+      var x0 = rootX + Math.cos(ra) * rr + nx * (fanDeg * k * 0.55 + rootLine) + dx * stagger;
+      var y0 = rootY + Math.sin(ra) * rr + ny * (fanDeg * k * 0.55 + rootLine) + dy * stagger;
+
+      // --- 长度：两侧略短 + 束内基本一致 + 少量随机 ---
+      var edge = Math.abs(side);
+      var lenShape = 1 - R.edgeShorten * Math.pow(edge, 1.7);
+      var lenJit = 1 + (rnd() * 2 - 1) * (0.03 + p.jitter * 0.12);
+      var len = Math.max(8, baseLen * lenShape * lock.lenMul * lenJit);
+
+      // --- 弯曲：越靠外侧越向外弯，再叠加随机弯曲 ---
+      var bend = len * p.curl * (side * 0.45 * lock.bendMul + (rnd() * 2 - 1) * 0.12);
+
+      // --- 三次贝塞尔控制点 ---
+      var x3 = x0 + dx * len, y3 = y0 + dy * len;
+      var c1x = x0 + dx * len * 0.34 + nx * bend * 0.45;
+      var c1y = y0 + dy * len * 0.34 + ny * bend * 0.45;
+      var c2x = x0 + dx * len * 0.70 + nx * bend * 1.05;
+      var c2y = y0 + dy * len * 0.70 + ny * bend * 1.05;
+
+      // --- 采样成折线点 ---
+      var pts = [];
+      for (var s = 0; s <= segs; s++) {
+        var u = s / segs, m = 1 - u;
+        pts.push({
+          x: m * m * m * x0 + 3 * m * m * u * c1x + 3 * m * u * u * c2x + u * u * u * x3,
+          y: m * m * m * y0 + 3 * m * m * u * c1y + 3 * m * u * u * c2y + u * u * u * y3
+        });
+      }
+
+      strands.push({
+        pts: pts,
+        nx: nx, ny: ny,
+        wf: (1 - p.jitter * 0.22) + rnd() * p.jitter * 0.50,   // 单根粗细差异
+        af: (1 - p.jitter * 0.18) + rnd() * p.jitter * 0.36,   // 单根透明度差异
+        tone: rnd(),                                           // 单根深浅（0 亮 → 1 偏阴影色）
+        sheen: rnd() < CONFIG.render.sheenChance                // 是否带高光
+      });
+    }
+    return strands;
+  }
+
+  /* ============================================================
+     6. 绘制：分段描边实现「发梢渐隐 + 尖端变细」
+     ============================================================ */
+  // 沿发丝方向的透明度权重曲线（阴影压根部、高光集中中段，避免整片糊成一块）
+  function layerCurve(name, u) {
+    if (name === "root") return 1 - 0.86 * Math.pow(u, 0.80);
+    if (name === "sheen") return Math.sin(Math.PI * u);
+    return 1;
+  }
+
+  function strokeTapered(ctx, pts, color, width, ox, oy, alpha, taper, curve) {
+    var segs = pts.length - 1;
+    ctx.strokeStyle = color;
+    for (var i = 0; i < segs; i++) {
+      var u = (i + 1) / segs;                                    // 0 = 发根，1 = 发梢
+      var fade = 1 - taper * Math.pow(u, 1.55);                  // 发梢渐隐
+      var a = alpha * fade * layerCurve(curve, u);
+      if (a < 0.004) continue;
+      var w = width * (1 - CONFIG.render.tipShrink * Math.pow(u, 1.6));
+      if (w < 0.35) w = 0.35;
+      ctx.globalAlpha = a;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(pts[i].x + ox, pts[i].y + oy);
+      ctx.lineTo(pts[i + 1].x + ox, pts[i + 1].y + oy);
+      ctx.stroke();
+    }
+  }
+
+  /**
+   * 把当前参数画到指定上下文，注意：不填充任何背景，保持透明。
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} size 画布边长（设计空间 1024 → 实际像素的换算基准）
+   * @returns {number} 实际绘制的发丝数量
+   */
+  function drawPiece(ctx, size) {
+    var p = state;
+    var k = size / CONFIG.designSize;      // 设计坐标 → 画布坐标
+    var strands = buildStrands(p, k);
+    var baseW = Math.max(0.35, p.thickness * k);
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.globalCompositeOperation = "source-over";
+
+    // 发根处一层柔和的椭圆暗影，让发片有「根部」而不是凭空散开（依然是半透明）
+    if (CONFIG.render.rootShade > 0) {
+      var rx = p.rootX * k, ry = p.rootY * k;
+      var r = Math.max(14, p.length * k * 0.12 + 12 * k);
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(p.angle * Math.PI / 180);      // 暗影顺着发片方向拉长
+      ctx.scale(1, 0.55);
+      var g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, hexToRgba(p.shadowColor, CONFIG.render.rootShade * p.opacity));
+      g.addColorStop(1, hexToRgba(p.shadowColor, 0));
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 三层：阴影 → 主色 → 高光（每层都遍历全部发丝，保证整体层次正确）
+    var shadowRGB = hexToRgb(p.shadowColor);
+    CONFIG.layers.forEach(function (layer) {
+      var color = p[layer.colorKey];
+      var width = baseW * layer.widthMul;
+      for (var i = 0; i < strands.length; i++) {
+        var s = strands[i];
+        if (layer.onlySheen && !s.sheen) continue;          // 高光只画在部分发丝上
+        var strokeColor = layer.blendTone
+          ? mixRgb(hexToRgb(color), shadowRGB, s.tone * CONFIG.render.toneMix)
+          : color;
+        strokeTapered(
+          ctx, s.pts, strokeColor, width * s.wf,
+          s.nx * layer.offset * baseW, s.ny * layer.offset * baseW,
+          p.opacity * layer.alpha * s.af, p.taper, layer.curve
+        );
+      }
+    });
+
+    // 整体明暗过渡：用 source-atop 只作用在已有发丝像素上，
+    // 让根部偏暗、中段有一道高光带，透明区域依旧是透明的。
+    var O = CONFIG.render.overlay;
+    if (O.enable) {
+      var rad0 = p.angle * Math.PI / 180;
+      var L = Math.max(1, p.length * k);
+      var gx = p.rootX * k, gy = p.rootY * k;
+      var lg = ctx.createLinearGradient(gx, gy, gx + Math.cos(rad0) * L, gy + Math.sin(rad0) * L);
+      lg.addColorStop(0, hexToRgba(p.shadowColor, O.rootShade * p.opacity));
+      lg.addColorStop(Math.max(0.06, O.sheenPos - 0.30), hexToRgba(p.shadowColor, 0));
+      lg.addColorStop(O.sheenPos, hexToRgba(p.highlightColor, O.sheen * p.opacity));
+      lg.addColorStop(1, hexToRgba(p.highlightColor, 0));
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, size, size);
+      ctx.globalCompositeOperation = "source-over";
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    return strands.length;
+  }
+
+  /* ============================================================
+     6b. 单根发丝：自然弯曲中心线 + 可变宽度丝带填充
+     ============================================================ */
+  // 用三组正弦叠加生成中心线：主弯（大而缓）+ 次弯（S 形）+ 细抖（手绘感），
+  // 包络用 u^curvePower，保证发根处贴着方向、越靠近梢部越弯。
+  function buildOneStrand(p, k, rnd, angleDeg, lenMul, wf, af, rootOff) {
+    var S = CONFIG.strand;
+    var len = Math.max(12, p.length * k * lenMul);
+    var rad = angleDeg * Math.PI / 180;
+    var dx = Math.cos(rad), dy = Math.sin(rad);
+    var nx = -dy, ny = dx;                              // 垂直方向：弯曲偏移用
+    var N = S.segments;
+
+    var dir = rnd() < 0.5 ? -1 : 1;                     // 弯向随机（种子决定）
+    var bigAmp = len * p.curl * S.bigWeight * dir * (0.70 + rnd() * 0.6);
+    var bigPhase = rnd() * Math.PI * 0.85;
+    var fineAmp = len * p.curl * S.fineWeight * (rnd() * 2 - 1) * 2;
+    var finePhase = rnd() * Math.PI * 2;
+    var microAmp = len * S.microWeight * (0.3 + p.jitter);
+    var microPhase = rnd() * Math.PI * 2;
+
+    // 发根沿垂直方向铺开，多根时看起来像从一片发块里散出来
+    var x0 = p.rootX * k + nx * (rootOff || 0);
+    var y0 = p.rootY * k + ny * (rootOff || 0);
+    var pts = [];
+    for (var i = 0; i <= N; i++) {
+      var u = i / N;
+      var env = Math.pow(u, S.curvePower);
+      var off =
+        bigAmp * Math.sin(Math.PI * u * p.waves + bigPhase) * env +
+        fineAmp * Math.sin(Math.PI * u * (p.waves * 1.6 + 0.7) + finePhase) * env +
+        microAmp * Math.sin(u * Math.PI * 7 + microPhase) * (0.35 + u) * p.jitter;
+      pts.push({
+        x: x0 + dx * len * u + nx * off,
+        y: y0 + dy * len * u + ny * off
+      });
+    }
+    return { pts: pts, noisePhase: microPhase, wf: wf, af: af };
+  }
+
+  // 生成一组发丝：根数为 1 时就是单根；根数多时各根独立方向 / 长度 / 粗细，
+  // 全部由同一个种子流依次生成，因此同参同种子可完全复现。
+  function buildStrandSet(p, k) {
+    var count = Math.max(1, Math.round(p.strands || 1));
+    var multi = count > 1;
+    var scatter = multi ? (p.scatter || 0) : 0;
+    var rootW = (p.rootWidth || 0) * k;
+    var rnd = makeRandom(p.seed);
+    var list = [];
+    for (var i = 0; i < count; i++) {
+      var ang = p.angle + (rnd() * 2 - 1) * scatter * 0.5;
+      var lenMul = 1 + (rnd() * 2 - 1) * p.jitter * (multi ? 0.55 : 0.18);
+      var wf = 1 + (rnd() * 2 - 1) * p.jitter * (multi ? 0.80 : 0.30);
+      var af = multi ? 1 - rnd() * p.jitter * 0.9 : 1;
+      var rootOff = (rnd() * 2 - 1) * rootW * 0.5;
+      list.push(buildOneStrand(p, k, rnd, ang, lenMul, Math.max(0.2, wf), Math.max(0.2, af), rootOff));
+    }
+    return list;
+  }
+
+  // 发丝宽度剖面：根部略细 → 中段微鼓 → 梢部收尖，并带一点边缘起伏
+  function strandWidth(u, baseW, p, noisePhase) {
+    var S = CONFIG.strand;
+    var tip = 1 - p.tip * Math.pow(u, 2.1);
+    var bulge = 1 + S.bulge * Math.sin(Math.PI * Math.min(1, u * 1.3));
+    var root = S.rootThin + (1 - S.rootThin) * Math.min(1, u * 5);
+    var noise = 1 + 0.045 * Math.sin(u * 21 + noisePhase) * (0.4 + p.jitter);
+    return Math.max(0.2, baseW * tip * bulge * root * noise);
+  }
+
+  // 沿路径生成透明度渐变（发梢渐隐 + 可选权重曲线）
+  function ribbonGradient(ctx, pts, color, alpha, taper, profile) {
+    var end = pts[pts.length - 1];
+    var g = ctx.createLinearGradient(pts[0].x, pts[0].y, end.x, end.y);
+    var stops = 8;
+    for (var s = 0; s <= stops; s++) {
+      var u = s / stops;
+      var a = alpha * (1 - taper * Math.pow(u, 1.45));
+      if (profile) a *= profile(u);
+      g.addColorStop(u, hexToRgba(color, Math.max(0, Math.min(1, a))));
+    }
+    return g;
+  }
+
+  // 主色层渐变：根部偏暗 → 中段本色 → 靠梢提亮 → 末端渐隐
+  function mainGradient(ctx, pts, p, alpha, taper) {
+    var m = hexToRgb(p.mainColor), s = hexToRgb(p.shadowColor), h = hexToRgb(p.highlightColor);
+    var end = pts[pts.length - 1];
+    var g = ctx.createLinearGradient(pts[0].x, pts[0].y, end.x, end.y);
+    var blend = function (a, b, t, al) {
+      return "rgba(" + Math.round(a[0] + (b[0] - a[0]) * t) + "," +
+        Math.round(a[1] + (b[1] - a[1]) * t) + "," +
+        Math.round(a[2] + (b[2] - a[2]) * t) + "," + al + ")";
+    };
+    g.addColorStop(0, blend(m, s, 0.45, alpha));
+    g.addColorStop(0.30, blend(m, s, 0.12, alpha));
+    g.addColorStop(0.62, blend(m, h, 0.18, alpha));
+    g.addColorStop(0.85, blend(m, h, 0.08, alpha * (1 - taper * 0.55)));
+    g.addColorStop(1, blend(m, s, 0.05, alpha * (1 - taper)));
+    return g;
+  }
+
+  // 把中心线加宽成丝带并填充（左右两条边界 + 法线偏移）
+  function fillRibbon(ctx, pts, fill, widthFn, offset) {
+    var n = pts.length - 1;
+    var left = [], right = [];
+    for (var i = 0; i <= n; i++) {
+      var i0 = i > 0 ? i - 1 : 0;
+      var i1 = i < n ? i + 1 : n;
+      var tx = pts[i1].x - pts[i0].x, ty = pts[i1].y - pts[i0].y;
+      var tl = Math.sqrt(tx * tx + ty * ty) || 1;
+      tx /= tl; ty /= tl;
+      var nx = -ty, ny = tx;
+      var w = widthFn(i / n) * 0.5;
+      var ox = nx * offset, oy = ny * offset;
+      left.push([pts[i].x + nx * w + ox, pts[i].y + ny * w + oy]);
+      right.push([pts[i].x - nx * w + ox, pts[i].y - ny * w + oy]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(left[0][0], left[0][1]);
+    for (var j = 1; j <= n; j++) ctx.lineTo(left[j][0], left[j][1]);
+    for (var k = n; k >= 0; k--) ctx.lineTo(right[k][0], right[k][1]);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  function drawStrand(ctx, size) {
+    var p = state;
+    var k = size / CONFIG.designSize;
+    var list = buildStrandSet(p, k);
+    var baseW = Math.max(0.6, p.thickness * k);
+    var S = CONFIG.strand;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.lineJoin = "round";
+
+    // 逐根绘制：每根都走「阴影 → 主色 → 高光」三层，细丝之间自然叠出层次
+    list.forEach(function (geo) {
+      var pts = geo.pts;
+      var strandBaseW = baseW * geo.wf;
+      S.layers.forEach(function (layer) {
+        var alpha = p.opacity * layer.alpha * geo.af;
+        var width = strandBaseW * layer.widthMul;
+        var fill;
+        if (layer.colorKey === "mainColor") {
+          fill = mainGradient(ctx, pts, p, alpha, p.taper);
+        } else if (layer.sheenOnly) {
+          fill = ribbonGradient(ctx, pts, p[layer.colorKey], alpha, p.taper, function (u) {
+            return Math.sin(Math.PI * u);
+          });
+        } else {
+          fill = ribbonGradient(ctx, pts, p[layer.colorKey], alpha, Math.min(1, p.taper * 1.1), null);
+        }
+        fillRibbon(ctx, pts, fill, function (u) {
+          return strandWidth(u, width, p, geo.noisePhase);
+        }, layer.offset * strandBaseW);
+      });
+    });
+
+    ctx.restore();
+    return list.length;
+  }
+
+  // 按当前模式调度绘制（预览与导出共用，保证导出和预览完全一致）
+  function drawCurrent(ctx, size) {
+    return mode === "piece" ? drawPiece(ctx, size) : drawStrand(ctx, size);
+  }
+
+  /* ============================================================
+     7. 预览渲染（rAF 节流）
+     ============================================================ */
+  var queued = false;
+
+  function scheduleDraw() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () {
+      queued = false;
+      drawPreview();
+    });
+  }
+
+  function drawPreview() {
+    var size = CONFIG.canvasSize;
+    if (preview.width !== size) {
+      preview.width = size;
+      preview.height = size;
+    }
+    pctx.setTransform(1, 0, 0, 1, 0, 0);
+    pctx.clearRect(0, 0, size, size);   // 只清空，不填背景 → 保持透明
+
+    var count = drawCurrent(pctx, size);
+    var out = size * CONFIG.exportScale;
+    var label;
+    if (mode === "piece") label = "共 " + count + " 根发丝";
+    else label = count > 1 ? "共 " + count + " 根细丝" : "单根发丝";
+    statusEl.textContent = label + " · 预览 " + size + "×" + size + " · 导出 " + out + "×" + out;
+  }
+
+  /* ============================================================
+     8. 导出 PNG（独立离屏 Canvas，只画发丝，透明背景）
+     ============================================================ */
+  function exportFileName() {
+    var base = mode === "strand" ? "hair-strand" : "hair-piece";
+    return base + (CONFIG.exportScale > 1 ? "@" + CONFIG.exportScale + "x" : "") + ".png";
+  }
+
+  function exportPNG() {
+    var size = CONFIG.canvasSize;
+    var scale = CONFIG.exportScale;
+    var out = document.createElement("canvas");
+    out.width = size * scale;
+    out.height = size * scale;
+
+    var ctx = out.getContext("2d");
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);   // 矢量级放大，2x/4x 依旧清晰
+    drawCurrent(ctx, size);                        // 注意：不画棋盘格、不画背景
+
+    var name = exportFileName();
+    fileNameEl.textContent = name;
+    statusEl.textContent = "正在导出 " + out.width + "×" + out.height + " …";
+
+    function save(blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      statusEl.textContent = "已导出 " + name + "（" + out.width + "×" + out.height + "，透明背景）";
+      toast("已导出 " + name);
+    }
+
+    if (out.toBlob) {
+      out.toBlob(function (blob) {
+        if (blob) save(blob);
+        else { statusEl.textContent = "导出失败，请重试"; }
+      }, "image/png");
+    } else {
+      var dataUrl = out.toDataURL("image/png");
+      var a = document.createElement("a");
+      a.href = dataUrl; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      statusEl.textContent = "已导出 " + name;
+    }
+  }
+
+  /* ============================================================
+     9. 按钮 / 下拉 / 快捷键
+     ============================================================ */
+  $("seedBtn").addEventListener("click", function () {
+    state.seed = Math.floor(Math.random() * 999999999);
+    $("p-seed").value = state.seed;
+    formatOut($("p-seed"), state.seed);
+    drawPreview();
+    toast("新种子：" + state.seed);
+  });
+
+  $("resetBtn").addEventListener("click", function () {
+    STATES[mode] = Object.assign({}, MODE_DEFAULTS[mode]);
+    state = STATES[mode];
+    CONFIG.canvasSize = 1024;
+    CONFIG.exportScale = 1;
+    presetSelect.value = "";
+    syncUI();
+    fileNameEl.textContent = exportFileName();
+    drawPreview();
+    toast("已恢复默认参数");
+  });
+
+  $("redrawBtn").addEventListener("click", function () {
+    drawPreview();
+    toast("已重绘");
+  });
+
+  $("exportBtn").addEventListener("click", exportPNG);
+
+  $("canvasSize").addEventListener("change", function () {
+    CONFIG.canvasSize = Number(this.value);
+    drawPreview();
+  });
+
+  $("exportScale").addEventListener("change", function () {
+    CONFIG.exportScale = Number(this.value);
+    fileNameEl.textContent = exportFileName();
+    drawPreview();   // 刷新状态栏里的导出行
+  });
+
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target && e.target.tagName) || "";
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON";
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      exportPNG();
+      return;
+    }
+    if (e.code === "Space" && !typing && !e.repeat) {
+      e.preventDefault();
+      drawPreview();
+      toast("已重绘");
+    }
+  });
+
+  /* ============================================================
+     10. 启动
+     ============================================================ */
+  syncUI();
+  fileNameEl.textContent = exportFileName();
+  drawPreview();
+})();
+</script>
+</body>
+</html>
